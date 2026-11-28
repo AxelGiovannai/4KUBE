@@ -10,4 +10,4 @@ spec:
     - name: http-console
       port: 8161
       targetPort: 8161
-      protocol : TCP
+      protocol: TCP
