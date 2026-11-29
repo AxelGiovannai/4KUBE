@@ -2,7 +2,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: fleetman-queue-deployment
-  namespace: fleetman
 spec:
   replicas: 1
   selector:
@@ -15,7 +14,7 @@ spec:
     spec:
       containers:
         - name: fleetman-queue
-          image: supinfo4kube/queue:1.0.1
+          image: supinfo4kube/queue:1.1.0
           ports:
             - name: openwire
               containerPort: 61616

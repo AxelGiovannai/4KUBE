@@ -2,7 +2,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: fleetman-webapp-deployment
-  namespace: fleetman
 spec:
   replicas: 1
   selector:
@@ -15,7 +14,7 @@ spec:
     spec:
       containers:
         - name: fleetman-webapp
-          image: supinfo4kube/web-app:1.0.0
+          image: supinfo4kube/web-app:1.1.0
           ports:
             - name: http
               containerPort: 80

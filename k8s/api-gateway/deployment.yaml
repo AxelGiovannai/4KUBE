@@ -2,7 +2,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: fleetman-api-gateway-deployment
-  namespace: fleetman
 spec:
   replicas: 1
   selector:
@@ -15,7 +14,7 @@ spec:
     spec:
       containers:
         - name: fleetman-api-gateway
-          image: supinfo4kube/api-gateway:1.0.1
+          image: supinfo4kube/api-gateway:1.1.0
           ports:
             - name: http
               containerPort: 8080
