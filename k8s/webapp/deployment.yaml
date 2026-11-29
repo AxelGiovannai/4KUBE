@@ -2,12 +2,13 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: fleetman-webapp-deployment
+  namespace: fleetman
 spec:
   replicas: 1
   selector:
     matchLabels:
       app: fleetman-webapp
-  template:           
+  template:
     metadata:
       labels:
         app: fleetman-webapp
@@ -16,11 +17,12 @@ spec:
         - name: fleetman-webapp
           image: supinfo4kube/web-app:1.0.0
           ports:
-            - containerPort: 80
+            - name: http
+              containerPort: 80
           resources:
-            requests: 
+            requests:
               cpu: "50m"
-              memory: "30Mi"
+              memory: "32Mi"
             limits:
               cpu: "100m"
               memory: "64Mi"

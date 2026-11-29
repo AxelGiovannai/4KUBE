@@ -2,12 +2,13 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: fleetman-queue-deployment
+  namespace: fleetman
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: fleetman-queue 
-  template:           
+      app: fleetman-queue
+  template:
     metadata:
       labels:
         app: fleetman-queue
@@ -16,12 +17,14 @@ spec:
         - name: fleetman-queue
           image: supinfo4kube/queue:1.0.1
           ports:
-            - containerPort: 61616
+            - name: openwire
+              containerPort: 61616
+            - name: http-console
+              containerPort: 8161
           resources:
-            requests: 
-              cpu: "256m"
-              memory: "256Mi"
+            requests:
+              cpu: "250m"
+              memory: "384Mi"
             limits:
-              cpu: "500m"
-              memory: "512Mi"
-              
+              cpu: "1000m"
+              memory: "768Mi"

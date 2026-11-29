@@ -2,12 +2,13 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: fleetman-api-gateway-deployment
+  namespace: fleetman
 spec:
   replicas: 1
   selector:
     matchLabels:
       app: fleetman-api-gateway
-  template:           
+  template:
     metadata:
       labels:
         app: fleetman-api-gateway
@@ -16,14 +17,15 @@ spec:
         - name: fleetman-api-gateway
           image: supinfo4kube/api-gateway:1.0.1
           ports:
-            - containerPort: 8080
+            - name: http
+              containerPort: 8080
           resources:
-            requests: 
-              cpu: "256m"
-              memory: "256Mi"
+            requests:
+              cpu: "250m"
+              memory: "384Mi"
             limits:
-              cpu: "500m"
-              memory: "512Mi"
+              cpu: "1000m"
+              memory: "768Mi"
           env:
             - name: SPRING_PROFILES_ACTIVE
               value: production-microservice
