@@ -1,0 +1,3 @@
+
+instance-id: k8s-master-01
+local-hostname: k8s-master

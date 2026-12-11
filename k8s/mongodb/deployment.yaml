@@ -24,6 +24,24 @@ spec:
           volumeMounts:
             - name: mongodb-data
               mountPath: /data/db
+          startupProbe:
+            exec:
+              command: ["mongo", "--quiet", "--eval", "db.adminCommand('ping')"]
+            timeoutSeconds: 5
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            exec:
+              command: ["mongo", "--quiet", "--eval", "db.adminCommand('ping')"]
+            timeoutSeconds: 5
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            exec:
+              command: ["mongo", "--quiet", "--eval", "db.adminCommand('ping')"]
+            timeoutSeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
           resources:
             requests:
               cpu: "250m"

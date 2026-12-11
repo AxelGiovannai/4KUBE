@@ -1,0 +1,4 @@
+
+instance-id: k8s-worker-01
+local-hostname: k8s-worker1
+

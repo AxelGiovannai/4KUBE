@@ -20,6 +20,21 @@ spec:
               containerPort: 61616
             - name: http-console
               containerPort: 8161
+          startupProbe:
+            tcpSocket:
+              port: openwire
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            tcpSocket:
+              port: openwire
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            tcpSocket:
+              port: openwire
+            periodSeconds: 10
+            failureThreshold: 3
           resources:
             requests:
               cpu: "250m"

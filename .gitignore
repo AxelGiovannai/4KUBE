@@ -1,3 +1,5 @@
 # Fichiers de verrou LibreOffice
 .~lock.*#
 docs/exposition-services.csv
+cluster/cloud-init/.env
+cluster/cloud-init/user-data.yaml
