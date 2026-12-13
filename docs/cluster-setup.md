@@ -20,15 +20,11 @@
 sudo pacman -Syu qemu-full libvirt virt-install virt-manager dnsmasq openssl gettext
 ```
 
-> `dnsmasq` fournit le DHCP et le DNS du réseau des VMs. `openssl` sert à générer le hash du mot de passe, et `gettext` fournit `envsubst`.
-
 ### Étape 2.2 : autoriser son utilisateur à gérer les VMs
 
 ```bash
 sudo usermod -aG libvirt $USER
 ```
-
-> Il faut se déconnecter puis se reconnecter pour que le groupe soit pris en compte.
 
 ### Étape 2.3 : démarrer libvirt et son réseau
 
@@ -51,8 +47,6 @@ sudo curl -fLO https://cloud-images.ubuntu.com/resolute/current/SHA256SUMS
 sudo curl -fLO https://cloud-images.ubuntu.com/resolute/current/SHA256SUMS.gpg
 ```
 
-> **Attention :** il faut bien prendre le fichier `.img`. Le fichier `-lxd.tar.xz`, au nom proche, est destiné aux conteneurs LXD, pas aux VMs.
-
 ### Étape 3.2 : vérifier l'authenticité et l'intégrité
 
 ```bash
@@ -61,19 +55,11 @@ gpg --verify SHA256SUMS.gpg SHA256SUMS
 sha256sum -c SHA256SUMS --ignore-missing
 ```
 
-> **Résultat attendu :** `Bonne signature de « UEC Image Automatic Signing Key »` (`Good signature` en anglais), puis `resolute-server-cloudimg-amd64.img: OK`.
->
-> L'avertissement `This key is not certified with a trusted signature` est normal : il dit seulement que la clé n'a pas été signée par une clé de confiance de son propre trousseau.
->
-> La signature GPG prouve que la liste des empreintes vient bien de Canonical. L'empreinte SHA256 prouve que l'image téléchargée n'a pas été modifiée.
-
 ### Étape 3.3 : protéger l'image en écriture
 
 ```bash
 sudo chmod 444 resolute-server-cloudimg-amd64.img
 ```
-
-> Les disques des 3 VMs s'appuient sur ce fichier. S'il était modifié, les 3 VMs seraient corrompues.
 
 ## 4. Disques et IP fixes (hôte)
 
@@ -86,8 +72,6 @@ for n in master worker1 worker2; do
     /var/lib/libvirt/images/k8s-$n.qcow2 20G
 done
 ```
-
-> Chaque disque est un *overlay*. Il ne stocke que les différences par rapport à l'image de base, donc il ne pèse que quelques Kio au départ. Les 20 Gio sont une taille maximale, pas un espace réservé.
 
 ### Étape 4.2 : réserver une IP fixe pour chaque VM
 
@@ -102,7 +86,8 @@ virsh -c qemu:///system net-update default add ip-dhcp-host \
   "<host mac='52:54:00:00:00:12' name='k8s-worker2' ip='192.168.122.12'/>" --live --config
 ```
 
-> Le DHCP attribue toujours la même IP à la même adresse MAC. L'IP du master ne doit jamais changer : elle est inscrite dans les certificats du cluster et dans la configuration des workers.
+> Le DHCP attribue toujours la même IP à la même adresse MAC.  
+> L'IP du master ne doit jamais changer : elle est inscrite dans les certificats du cluster et dans la configuration des workers.
 >
 > **Vérification :** `virsh -c qemu:///system net-dumpxml default` doit afficher les 3 lignes `<host …/>`.
 
@@ -123,8 +108,6 @@ cloud-init configure chaque VM automatiquement à son premier démarrage. Les fi
 ssh-keygen -t ed25519
 ```
 
-> Seulement si `~/.ssh/id_ed25519.pub` n'existe pas encore. Les VMs n'acceptent que cette clé pour la connexion SSH.
-
 ### Étape 5.2 : créer le fichier `.env`
 
 Depuis la racine du dépôt :
@@ -141,18 +124,12 @@ K8S_PASSWD_HASH='<hash obtenu ci-dessus>'
 SSH_PUB_KEY='<contenu de ~/.ssh/id_ed25519.pub>'
 ```
 
-> **Attention :** les guillemets simples sont obligatoires. Le hash contient des `$`, que le shell interpréterait sinon comme des variables.
-
 ### Étape 5.3 : générer le `user-data.yaml`
 
 ```bash
 set -a; source .env; set +a
 envsubst '${K8S_PASSWD_HASH} ${SSH_PUB_KEY}' < user-data.yaml.tpl > user-data.yaml
 ```
-
-> `set -a` exporte les variables lues dans `.env`, pour qu'`envsubst` puisse les voir. La liste entre guillemets limite le remplacement à ces deux variables.
->
-> **Vérification :** `grep -c '\${' user-data.yaml` doit afficher `0` : plus aucune variable n'est à remplacer.
 
 **Ce que fait le modèle au premier démarrage de chaque VM :**
 
@@ -161,8 +138,6 @@ envsubst '${K8S_PASSWD_HASH} ${SSH_PUB_KEY}' < user-data.yaml.tpl > user-data.ya
 - il charge les modules `overlay` et `br_netfilter`, et active le routage (`ip_forward`, `bridge-nf-call-iptables`) ;
 - il installe containerd, configuré avec `SystemdCgroup = true` ;
 - il installe `kubelet`, `kubeadm` et `kubectl` 1.37.4 depuis `pkgs.k8s.io`, et les bloque avec `apt-mark hold`. La version est fixée pour que tous les nœuds aient la même, même s'ils sont créés à des dates différentes.
-
-> Les images cloud n'ont pas de swap, il n'y a donc rien à désactiver pour Kubernetes.
 
 ## 6. Créer les VMs (hôte)
 
@@ -196,8 +171,6 @@ virt-install --connect qemu:///system \
   --graphics none --noautoconsole
 ```
 
-> `--import` démarre directement sur le disque existant, sans installation. L'adresse MAC doit être celle réservée à l'étape 4.2, sinon la VM n'obtient pas son IP fixe.
-
 ### Étape 6.2 : vérifier que les VMs sont prêtes
 
 Attendre 4 à 5 minutes, le temps que cloud-init installe les mises à jour et les paquets.
@@ -206,10 +179,6 @@ Attendre 4 à 5 minutes, le temps que cloud-init installe les mises à jour et l
 virsh -c qemu:///system net-dhcp-leases default
 ssh k8s@192.168.122.10 'cloud-init status --long'
 ```
-
-> **Résultat attendu :** 3 baux en `.10`, `.11` et `.12`, puis `status: done` et `errors: []`. Refaire le `ssh` sur `.11` et `.12`.
->
-> **Si `status: error` :** consulter `/var/log/cloud-init-output.log` sur la VM. Une erreur de DNS au premier démarrage est le cas le plus fréquent (voir la section 12).
 
 ### Étape 6.3 : redémarrer les VMs pour charger le nouveau noyau
 
@@ -220,10 +189,6 @@ for n in master worker1 worker2; do virsh -c qemu:///system start k8s-$n; done
 ```
 
 > Attendre que `list --all` affiche les 3 VMs en `shut off` avant de lancer `start`.
->
-> **Pourquoi pas un redémarrage automatique par cloud-init :** pendant le premier démarrage, `virt-install` règle la VM pour qu'elle s'éteigne au lieu de redémarrer, puis retire le disque cloud-init. Un redémarrage pendant cloud-init éteint donc la VM, et au démarrage suivant cloud-init ne trouve plus sa configuration : Kubernetes n'est jamais installé.
->
-> **Vérification :** `ssh k8s@192.168.122.10 uname -r` affiche le nouveau noyau. `cloud-init status` affiche maintenant `disabled` : c'est normal, son travail est fini et son disque a été retiré.
 
 ## 7. Créer le cluster
 
@@ -234,10 +199,6 @@ Se connecter au master depuis l'hôte : `ssh k8s@192.168.122.10`.
 ```bash
 sudo kubeadm init --apiserver-advertise-address=192.168.122.10 --pod-network-cidr=10.244.0.0/16
 ```
-
-> `10.244.0.0/16` est la plage d'adresses des Pods attendue par Flannel. Elle ne doit pas chevaucher le réseau des VMs (`192.168.122.0/24`).
->
-> **Important :** noter la commande `kubeadm join …` affichée à la fin. Elle sert à l'étape 7.4.
 
 ### Étape 7.2 : configurer `kubectl` (master)
 
@@ -255,7 +216,7 @@ sudo chown $(id -u):$(id -g) ~/.kube/config
 kubectl apply -f https://github.com/flannel-io/flannel/releases/download/v0.28.11/kube-flannel.yml
 ```
 
-> **Résultat attendu :** après environ 30 s, `kubectl get nodes` affiche le master en `Ready`. Sans réseau de Pods, il reste `NotReady`.
+> Après environ 30 s, `kubectl get nodes` affiche le master en `Ready`. Sans réseau de Pods, il reste `NotReady`.
 
 ### Étape 7.4 : ajouter les workers (chaque worker)
 
@@ -264,12 +225,6 @@ Se connecter à chaque worker depuis l'hôte : `ssh k8s@192.168.122.11`, puis `s
 ```bash
 sudo kubeadm join 192.168.122.10:6443 --token <token> --discovery-token-ca-cert-hash sha256:<hash>
 ```
-
-> **Attention :** la commande affichée par `kubeadm init` commence par `kubeadm join`, sans `sudo` : il faut l'ajouter devant. La lancer une seule fois par worker. Une deuxième fois, elle échoue avec `kubelet.conf already exists`, car le nœud est déjà dans le cluster.
->
-> Le jeton expire après 24 h. Pour en générer un nouveau, sur le master : `sudo kubeadm token create --print-join-command`.
->
-> **Résultat attendu :** sur le master, `kubectl get nodes` affiche les 3 nœuds en `Ready`.
 
 ## 8. Déployer Fleetman
 
@@ -290,8 +245,6 @@ Depuis la racine du dépôt :
 scp -r k8s k8s@192.168.122.10:
 ```
 
-> **Attention :** lancer la commande depuis un autre dossier copierait un autre dossier `k8s`.
-
 ### Étape 8.3 : déployer (master)
 
 ```bash
@@ -299,11 +252,7 @@ kubectl apply -R -f k8s/
 kubectl get nodes,pods -o wide
 ```
 
-> **Résultat attendu :** tous les Pods en `Running`, avec un exemplaire de webapp, d'api-gateway et de tracker sur chaque worker.
-
 L'application répond sur <http://192.168.122.11:30080> et <http://192.168.122.12:30080>.
-
-> Un NodePort est ouvert sur tous les nœuds, même sur ceux qui n'hébergent pas de Pod webapp.
 
 ## 9. Utilisation au quotidien (hôte)
 
@@ -313,23 +262,17 @@ L'application répond sur <http://192.168.122.11:30080> et <http://192.168.122.1
 for n in master worker1 worker2; do virsh -c qemu:///system start k8s-$n; done
 ```
 
-> Les VMs ne démarrent pas automatiquement avec l'hôte. Le cluster est de nouveau `Ready` environ 1 minute après le démarrage.
-
 ### Arrêter les VMs
 
 ```bash
 for n in master worker1 worker2; do virsh -c qemu:///system shutdown k8s-$n; done
 ```
 
-> `shutdown` fait un arrêt propre. `destroy` coupe la VM brutalement, comme une coupure de courant : on ne l'utilise que pour le test de panne.
-
 ### Utiliser `kubectl`
 
 ```bash
 ssh k8s@192.168.122.10 kubectl get pods -o wide
 ```
-
-> **Attention :** sur l'hôte, `kubectl` pointe vers un autre cluster (local). Pour le cluster des VMs, toujours passer par le master.
 
 ## 10. Haute disponibilité
 
@@ -342,19 +285,21 @@ ssh k8s@192.168.122.10 kubectl get pods -o wide
 | mongodb | 1 | startup + readiness + liveness `exec mongo … ping` |
 | position-simulator | 1 | aucune (aucun port ouvert) |
 
-**Pourquoi 1 seul replica pour certains composants :**
+### Pourquoi certains composants n'ont qu'un replica
 
-- **mongodb :** le volume local-path n'existe que sur un nœud ;
-- **queue :** deux brokers ActiveMQ indépendants se partageraient les messages au hasard ;
-- **simulator :** deux instances enverraient des positions en double.
+MongoDB, la queue et le simulator restent à un seul exemplaire, car en ajouter un deuxième poserait plus de problèmes que ça n'en réglerait :
 
-**Répartition :** une `topologySpreadConstraint` place les 2 replicas sur des workers différents. Ses réglages :
+- **MongoDB** stocke ses données sur un volume local-path, qui n'existe que sur un seul nœud. Un deuxième Pod ne pourrait pas y accéder depuis l'autre worker.
+- **La queue** : deux brokers ActiveMQ ne partageraient rien entre eux. Chaque message n'arriverait que dans l'un des deux, au hasard.
+- **Le simulator** : deux instances enverraient chacune leurs positions, et chaque véhicule apparaîtrait en double.
 
-- `DoNotSchedule` rend la répartition obligatoire ;
-- `nodeTaintsPolicy: Honor` ignore le master et les workers en panne dans le calcul ;
-- `matchLabelKeys: [pod-template-hash]` ne compte que les Pods de la même version, ce qui évite les déséquilibres pendant un rolling update.
+### Répartition des replicas
 
-**Limite des probes :** les images n'ont pas d'endpoint de santé (`/actuator/health` renvoie 404). Une probe `tcpSocket` vérifie seulement que le port est ouvert. Elle ne détecte pas un blocage interne.
+Pour que la panne d'un worker n'emporte pas les deux replicas d'un composant, on oblige Kubernetes à les placer sur deux workers différents, avec une `topologySpreadConstraint`. Trois réglages la rendent fiable :
+
+- `whenUnsatisfiable: DoNotSchedule` rend la règle obligatoire. Avec `ScheduleAnyway`, ce n'était qu'une préférence, et les 2 replicas se retrouvaient parfois sur le même worker.
+- `nodeTaintsPolicy: Honor` sort du calcul le master et les workers en panne, puisqu'aucun Pod ne peut y être placé de toute façon.
+- `matchLabelKeys: [pod-template-hash]` ne compte que les Pods de la nouvelle version pendant une mise à jour. Sans lui, les anciens Pods encore présents faussaient le calcul.
 
 ### Test de panne
 
@@ -388,11 +333,9 @@ Ce qu'on observe :
 | Ubuntu 26.04 LTS | LTS la plus récente, supportée jusqu'en 2031 |
 | Image cloud + cloud-init | VMs reproductibles, sans installation manuelle |
 | Mot de passe sudo en plus de la clé SSH | Une clé volée ne suffit pas pour devenir root |
-| Secrets hors de git | Un hash de mot de passe peut être cassé hors ligne |
 | `SystemdCgroup = true` | containerd et kubelet utilisent le même gestionnaire de cgroups |
 | `apt-mark hold` | Les mises à jour de Kubernetes se font volontairement, avec `kubeadm upgrade` |
-| local-path-provisioner | Stockage simple. Limite : les données restent sur un seul nœud |
-| Pas de Service pour la console ActiveMQ | Moindre privilège : accès par `kubectl port-forward` uniquement |
+| local-path-provisioner | Stockage simple sur un seul nœud |
 
 ## 12. Problèmes rencontrés
 
