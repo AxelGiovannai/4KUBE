@@ -25,6 +25,7 @@ write_files:
       net.ipv4.ip_forward                 = 1
 
 package_update: true
+package_upgrade: true
 packages:
   - qemu-guest-agent
   - containerd

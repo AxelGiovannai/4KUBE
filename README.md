@@ -74,7 +74,7 @@ Ensuite :
 
 | | Cluster 3 nœuds (VMs KVM) | Cluster local 1 nœud |
 | --- | --- | --- |
-| OS | Ubuntu 24.04 LTS | Arch Linux |
+| OS | Ubuntu 26.04 LTS | Arch Linux |
 | Kubernetes | v1.37.4 | v1.37.2 |
-| containerd | 2.2.1 | 2.4.2 |
+| containerd | 2.2.2 | 2.4.2 |
 | CNI / stockage | Flannel v0.28.11, local-path v0.0.37 | idem |

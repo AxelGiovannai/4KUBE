@@ -10,7 +10,7 @@
 | k8s-worker1 | 192.168.122.11 | 52:54:00:00:00:11 | 2 | 4 Gio | 20 Gio |
 | k8s-worker2 | 192.168.122.12 | 52:54:00:00:00:12 | 2 | 4 Gio | 20 Gio |
 
-**Sur les VMs :** Ubuntu 24.04 LTS, Kubernetes v1.37.4, containerd 2.2.1, Flannel v0.28.11, local-path-provisioner v0.0.37.
+**Sur les VMs :** Ubuntu 26.04 LTS, Kubernetes v1.37.4, containerd 2.2.2, Flannel v0.28.11, local-path-provisioner v0.0.37.
 
 ## 2. Installation des outils (hôte)
 
@@ -46,9 +46,9 @@ virsh -c qemu:///system net-autostart default
 
 ```bash
 cd /var/lib/libvirt/images
-sudo curl -fLO https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img
-sudo curl -fLO https://cloud-images.ubuntu.com/noble/current/SHA256SUMS
-sudo curl -fLO https://cloud-images.ubuntu.com/noble/current/SHA256SUMS.gpg
+sudo curl -fLO https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-amd64.img
+sudo curl -fLO https://cloud-images.ubuntu.com/resolute/current/SHA256SUMS
+sudo curl -fLO https://cloud-images.ubuntu.com/resolute/current/SHA256SUMS.gpg
 ```
 
 > **Attention :** il faut bien prendre le fichier `.img`. Le fichier `-lxd.tar.xz`, au nom proche, est destiné aux conteneurs LXD, pas aux VMs.
@@ -61,7 +61,7 @@ gpg --verify SHA256SUMS.gpg SHA256SUMS
 sha256sum -c SHA256SUMS --ignore-missing
 ```
 
-> **Résultat attendu :** `Bonne signature de « UEC Image Automatic Signing Key »` (`Good signature` en anglais), puis `noble-server-cloudimg-amd64.img: OK`.
+> **Résultat attendu :** `Bonne signature de « UEC Image Automatic Signing Key »` (`Good signature` en anglais), puis `resolute-server-cloudimg-amd64.img: OK`.
 >
 > L'avertissement `This key is not certified with a trusted signature` est normal : il dit seulement que la clé n'a pas été signée par une clé de confiance de son propre trousseau.
 >
@@ -70,7 +70,7 @@ sha256sum -c SHA256SUMS --ignore-missing
 ### Étape 3.3 : protéger l'image en écriture
 
 ```bash
-sudo chmod 444 noble-server-cloudimg-amd64.img
+sudo chmod 444 resolute-server-cloudimg-amd64.img
 ```
 
 > Les disques des 3 VMs s'appuient sur ce fichier. S'il était modifié, les 3 VMs seraient corrompues.
@@ -82,7 +82,7 @@ sudo chmod 444 noble-server-cloudimg-amd64.img
 ```bash
 for n in master worker1 worker2; do
   sudo qemu-img create -f qcow2 -F qcow2 \
-    -b /var/lib/libvirt/images/noble-server-cloudimg-amd64.img \
+    -b /var/lib/libvirt/images/resolute-server-cloudimg-amd64.img \
     /var/lib/libvirt/images/k8s-$n.qcow2 20G
 done
 ```
@@ -157,9 +157,10 @@ envsubst '${K8S_PASSWD_HASH} ${SSH_PUB_KEY}' < user-data.yaml.tpl > user-data.ya
 **Ce que fait le modèle au premier démarrage de chaque VM :**
 
 - il crée l'utilisateur `k8s`, qui se connecte uniquement par clé SSH et doit taper son mot de passe pour `sudo` ;
+- il installe toutes les mises à jour de l'OS (le nouveau noyau sera chargé à l'étape 6.3) ;
 - il charge les modules `overlay` et `br_netfilter`, et active le routage (`ip_forward`, `bridge-nf-call-iptables`) ;
 - il installe containerd, configuré avec `SystemdCgroup = true` ;
-- il installe `kubelet`, `kubeadm` et `kubectl` 1.37.4 depuis `pkgs.k8s.io`, et les bloque avec `apt-mark hold`.
+- il installe `kubelet`, `kubeadm` et `kubectl` 1.37.4 depuis `pkgs.k8s.io`, et les bloque avec `apt-mark hold`. La version est fixée pour que tous les nœuds aient la même, même s'ils sont créés à des dates différentes.
 
 > Les images cloud n'ont pas de swap, il n'y a donc rien à désactiver pour Kubernetes.
 
@@ -173,7 +174,7 @@ Depuis `cluster/cloud-init/` :
 virt-install --connect qemu:///system \
   --name k8s-master --memory 4096 --vcpus 2 \
   --disk path=/var/lib/libvirt/images/k8s-master.qcow2,format=qcow2 \
-  --import --os-variant ubuntu24.04 \
+  --import --os-variant ubuntu26.04 \
   --network network=default,mac=52:54:00:00:00:10 \
   --cloud-init user-data=$PWD/user-data.yaml,meta-data=$PWD/meta-data-master.yaml \
   --graphics none --noautoconsole
@@ -181,7 +182,7 @@ virt-install --connect qemu:///system \
 virt-install --connect qemu:///system \
   --name k8s-worker1 --memory 4096 --vcpus 2 \
   --disk path=/var/lib/libvirt/images/k8s-worker1.qcow2,format=qcow2 \
-  --import --os-variant ubuntu24.04 \
+  --import --os-variant ubuntu26.04 \
   --network network=default,mac=52:54:00:00:00:11 \
   --cloud-init user-data=$PWD/user-data.yaml,meta-data=$PWD/meta-data-worker1.yaml \
   --graphics none --noautoconsole
@@ -189,7 +190,7 @@ virt-install --connect qemu:///system \
 virt-install --connect qemu:///system \
   --name k8s-worker2 --memory 4096 --vcpus 2 \
   --disk path=/var/lib/libvirt/images/k8s-worker2.qcow2,format=qcow2 \
-  --import --os-variant ubuntu24.04 \
+  --import --os-variant ubuntu26.04 \
   --network network=default,mac=52:54:00:00:00:12 \
   --cloud-init user-data=$PWD/user-data.yaml,meta-data=$PWD/meta-data-worker2.yaml \
   --graphics none --noautoconsole
@@ -199,7 +200,7 @@ virt-install --connect qemu:///system \
 
 ### Étape 6.2 : vérifier que les VMs sont prêtes
 
-Attendre 2 à 3 minutes, le temps que cloud-init installe les paquets.
+Attendre 4 à 5 minutes, le temps que cloud-init installe les mises à jour et les paquets.
 
 ```bash
 virsh -c qemu:///system net-dhcp-leases default
@@ -209,6 +210,20 @@ ssh k8s@192.168.122.10 'cloud-init status --long'
 > **Résultat attendu :** 3 baux en `.10`, `.11` et `.12`, puis `status: done` et `errors: []`. Refaire le `ssh` sur `.11` et `.12`.
 >
 > **Si `status: error` :** consulter `/var/log/cloud-init-output.log` sur la VM. Une erreur de DNS au premier démarrage est le cas le plus fréquent (voir la section 12).
+
+### Étape 6.3 : redémarrer les VMs pour charger le nouveau noyau
+
+```bash
+for n in master worker1 worker2; do virsh -c qemu:///system shutdown k8s-$n; done
+virsh -c qemu:///system list --all
+for n in master worker1 worker2; do virsh -c qemu:///system start k8s-$n; done
+```
+
+> Attendre que `list --all` affiche les 3 VMs en `shut off` avant de lancer `start`.
+>
+> **Pourquoi pas un redémarrage automatique par cloud-init :** pendant le premier démarrage, `virt-install` règle la VM pour qu'elle s'éteigne au lieu de redémarrer, puis retire le disque cloud-init. Un redémarrage pendant cloud-init éteint donc la VM, et au démarrage suivant cloud-init ne trouve plus sa configuration : Kubernetes n'est jamais installé.
+>
+> **Vérification :** `ssh k8s@192.168.122.10 uname -r` affiche le nouveau noyau. `cloud-init status` affiche maintenant `disabled` : c'est normal, son travail est fini et son disque a été retiré.
 
 ## 7. Créer le cluster
 
@@ -377,7 +392,7 @@ Ce qu'on observe :
 | Choix | Raison |
 | --- | --- |
 | VMs KVM plutôt que kind ou Minikube | Vrais nœuds, chacun avec son noyau, son réseau et son kubelet |
-| Ubuntu 24.04 LTS | LTS la plus éprouvée avec kubeadm |
+| Ubuntu 26.04 LTS | LTS la plus récente, supportée jusqu'en 2031 |
 | Image cloud + cloud-init | VMs reproductibles, sans installation manuelle |
 | Mot de passe sudo en plus de la clé SSH | Une clé volée ne suffit pas pour devenir root |
 | Secrets hors de git | Un hash de mot de passe peut être cassé hors ligne |
@@ -396,4 +411,5 @@ Ce qu'on observe :
 | Images en `exec format error` | Les tags 1.0.x n'existent qu'en arm64 | Utiliser les tags 1.1.0 |
 | `/api/vehicles/` ne répond plus après un redémarrage de la queue | Le tracker garde une connexion ActiveMQ morte | `kubectl rollout restart deployment fleetman-position-tracker-deployment` |
 | `/api/vehicles/` de plus en plus lent | MongoDB accumule les positions, sans index | Vider la collection, ou ajouter un index |
+| VMs éteintes et Kubernetes absent après les mises à jour | Redémarrage pendant cloud-init : `virt-install` éteint la VM et retire le disque cloud-init | Pas de redémarrage dans cloud-init, redémarrage manuel à l'étape 6.3 |
 | Les 2 replicas sur le même worker | Contrainte en `ScheduleAnyway`, et anciens Pods comptés pendant le rollout | `DoNotSchedule` + `matchLabelKeys` |
