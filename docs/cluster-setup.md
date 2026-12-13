@@ -380,13 +380,6 @@ Ce qu'on observe :
   kubectl rollout restart deployment fleetman-webapp-deployment fleetman-api-gateway-deployment fleetman-position-tracker-deployment
   ```
 
-**Pistes d'amélioration :**
-
-- réduire `tolerationSeconds` pour la queue : recréation en ~30 s au lieu de 5 min ;
-- ajouter `preStop: sleep 5` sur les applis Spring, pour éviter un `502` pendant les mises à jour ;
-- ajouter Spring Boot Actuator, pour de vrais health checks ;
-- ajouter un index ou un TTL sur les positions MongoDB.
-
 ## 11. Choix techniques
 
 | Choix | Raison |
@@ -406,8 +399,6 @@ Ce qu'on observe :
 | Problème | Cause | Solution |
 | --- | --- | --- |
 | `qemu-guest-agent` absent après le premier démarrage | DNS de l'hôte indisponible à ce moment-là | Installer le paquet à la main ou recréer la VM |
-| `sudo: a terminal is required` via `ssh` | sudo demande un mot de passe | `ssh -t` |
-| `REMOTE HOST IDENTIFICATION HAS CHANGED` | VM recréée, donc nouvelles clés d'hôte | `ssh-keygen -R <ip>` |
 | Images en `exec format error` | Les tags 1.0.x n'existent qu'en arm64 | Utiliser les tags 1.1.0 |
 | `/api/vehicles/` ne répond plus après un redémarrage de la queue | Le tracker garde une connexion ActiveMQ morte | `kubectl rollout restart deployment fleetman-position-tracker-deployment` |
 | `/api/vehicles/` de plus en plus lent | MongoDB accumule les positions, sans index | Vider la collection, ou ajouter un index |
