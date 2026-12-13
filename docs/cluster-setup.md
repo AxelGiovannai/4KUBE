@@ -61,7 +61,9 @@ gpg --verify SHA256SUMS.gpg SHA256SUMS
 sha256sum -c SHA256SUMS --ignore-missing
 ```
 
-> **Résultat attendu :** `Bonne signature de « UEC Image Automatic Signing Key »`, puis `noble-server-cloudimg-amd64.img: OK`.
+> **Résultat attendu :** `Bonne signature de « UEC Image Automatic Signing Key »` (`Good signature` en anglais), puis `noble-server-cloudimg-amd64.img: OK`.
+>
+> L'avertissement `This key is not certified with a trusted signature` est normal : il dit seulement que la clé n'a pas été signée par une clé de confiance de son propre trousseau.
 >
 > La signature GPG prouve que la liste des empreintes vient bien de Canonical. L'empreinte SHA256 prouve que l'image téléchargée n'a pas été modifiée.
 
@@ -212,6 +214,8 @@ ssh k8s@192.168.122.10 'cloud-init status --long'
 
 ### Étape 7.1 : initialiser le control plane (master)
 
+Se connecter au master depuis l'hôte : `ssh k8s@192.168.122.10`.
+
 ```bash
 sudo kubeadm init --apiserver-advertise-address=192.168.122.10 --pod-network-cidr=10.244.0.0/16
 ```
@@ -240,10 +244,14 @@ kubectl apply -f https://github.com/flannel-io/flannel/releases/download/v0.28.1
 
 ### Étape 7.4 : ajouter les workers (chaque worker)
 
+Se connecter à chaque worker depuis l'hôte : `ssh k8s@192.168.122.11`, puis `ssh k8s@192.168.122.12`.
+
 ```bash
 sudo kubeadm join 192.168.122.10:6443 --token <token> --discovery-token-ca-cert-hash sha256:<hash>
 ```
 
+> **Attention :** la commande affichée par `kubeadm init` commence par `kubeadm join`, sans `sudo` : il faut l'ajouter devant. La lancer une seule fois par worker. Une deuxième fois, elle échoue avec `kubelet.conf already exists`, car le nœud est déjà dans le cluster.
+>
 > Le jeton expire après 24 h. Pour en générer un nouveau, sur le master : `sudo kubeadm token create --print-join-command`.
 >
 > **Résultat attendu :** sur le master, `kubectl get nodes` affiche les 3 nœuds en `Ready`.
