@@ -5,7 +5,7 @@
 **Hôte :** Arch Linux, KDE Plasma, KVM + QEMU 11.1.4 + libvirt 12.10.0.
 
 | VM | IP | MAC | vCPU | RAM | Disque |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | k8s-master | 192.168.122.10 | 52:54:00:00:00:10 | 2 | 4 Gio | 20 Gio |
 | k8s-worker1 | 192.168.122.11 | 52:54:00:00:00:11 | 2 | 4 Gio | 20 Gio |
 | k8s-worker2 | 192.168.122.12 | 52:54:00:00:00:12 | 2 | 4 Gio | 20 Gio |
@@ -14,7 +14,7 @@
 
 ## 2. Installation des outils (hôte)
 
-**Étape 2.1 : installer les paquets**
+### Étape 2.1 : installer les paquets
 
 ```bash
 sudo pacman -Syu qemu-full libvirt virt-install virt-manager dnsmasq openssl gettext
@@ -22,7 +22,7 @@ sudo pacman -Syu qemu-full libvirt virt-install virt-manager dnsmasq openssl get
 
 > `dnsmasq` fournit le DHCP et le DNS du réseau des VMs. `openssl` sert à générer le hash du mot de passe, et `gettext` fournit `envsubst`.
 
-**Étape 2.2 : autoriser son utilisateur à gérer les VMs**
+### Étape 2.2 : autoriser son utilisateur à gérer les VMs
 
 ```bash
 sudo usermod -aG libvirt $USER
@@ -30,7 +30,7 @@ sudo usermod -aG libvirt $USER
 
 > Il faut se déconnecter puis se reconnecter pour que le groupe soit pris en compte.
 
-**Étape 2.3 : démarrer libvirt et son réseau**
+### Étape 2.3 : démarrer libvirt et son réseau
 
 ```bash
 sudo systemctl enable --now libvirtd
@@ -42,7 +42,7 @@ virsh -c qemu:///system net-autostart default
 
 ## 3. Image de base (hôte)
 
-**Étape 3.1 : télécharger l'image Ubuntu et ses empreintes**
+### Étape 3.1 : télécharger l'image Ubuntu et ses empreintes
 
 ```bash
 cd /var/lib/libvirt/images
@@ -53,7 +53,7 @@ sudo curl -fLO https://cloud-images.ubuntu.com/noble/current/SHA256SUMS.gpg
 
 > **Attention :** il faut bien prendre le fichier `.img`. Le fichier `-lxd.tar.xz`, au nom proche, est destiné aux conteneurs LXD, pas aux VMs.
 
-**Étape 3.2 : vérifier l'authenticité et l'intégrité**
+### Étape 3.2 : vérifier l'authenticité et l'intégrité
 
 ```bash
 gpg --keyserver keyserver.ubuntu.com --recv-keys D2EB44626FDDC30B513D5BB71A5D6C4C7DB87C81
@@ -65,7 +65,7 @@ sha256sum -c SHA256SUMS --ignore-missing
 >
 > La signature GPG prouve que la liste des empreintes vient bien de Canonical. L'empreinte SHA256 prouve que l'image téléchargée n'a pas été modifiée.
 
-**Étape 3.3 : protéger l'image en écriture**
+### Étape 3.3 : protéger l'image en écriture
 
 ```bash
 sudo chmod 444 noble-server-cloudimg-amd64.img
@@ -75,7 +75,7 @@ sudo chmod 444 noble-server-cloudimg-amd64.img
 
 ## 4. Disques et IP fixes (hôte)
 
-**Étape 4.1 : créer un disque par VM**
+### Étape 4.1 : créer un disque par VM
 
 ```bash
 for n in master worker1 worker2; do
@@ -87,7 +87,7 @@ done
 
 > Chaque disque est un *overlay*. Il ne stocke que les différences par rapport à l'image de base, donc il ne pèse que quelques Kio au départ. Les 20 Gio sont une taille maximale, pas un espace réservé.
 
-**Étape 4.2 : réserver une IP fixe pour chaque VM**
+### Étape 4.2 : réserver une IP fixe pour chaque VM
 
 ```bash
 virsh -c qemu:///system net-update default add ip-dhcp-host \
@@ -109,13 +109,13 @@ virsh -c qemu:///system net-update default add ip-dhcp-host \
 cloud-init configure chaque VM automatiquement à son premier démarrage. Les fichiers sont dans `cluster/cloud-init/` :
 
 | Fichier | Rôle | Dans git |
-|---|---|---|
+| --- | --- | --- |
 | `user-data.yaml.tpl` | Modèle commun aux 3 VMs | oui |
 | `meta-data-<vm>.yaml` | Nom et identifiant de chaque VM | oui |
 | `.env` | Secrets : hash du mot de passe, clé SSH publique | **non** |
 | `user-data.yaml` | Modèle rendu, avec les secrets | **non** |
 
-**Étape 5.1 : créer une clé SSH (si besoin)**
+### Étape 5.1 : créer une clé SSH (si besoin)
 
 ```bash
 ssh-keygen -t ed25519
@@ -123,7 +123,7 @@ ssh-keygen -t ed25519
 
 > Seulement si `~/.ssh/id_ed25519.pub` n'existe pas encore. Les VMs n'acceptent que cette clé pour la connexion SSH.
 
-**Étape 5.2 : créer le fichier `.env`**
+### Étape 5.2 : créer le fichier `.env`
 
 Depuis la racine du dépôt :
 
@@ -141,7 +141,7 @@ SSH_PUB_KEY='<contenu de ~/.ssh/id_ed25519.pub>'
 
 > **Attention :** les guillemets simples sont obligatoires. Le hash contient des `$`, que le shell interpréterait sinon comme des variables.
 
-**Étape 5.3 : générer le `user-data.yaml`**
+### Étape 5.3 : générer le `user-data.yaml`
 
 ```bash
 set -a; source .env; set +a
@@ -163,7 +163,7 @@ envsubst '${K8S_PASSWD_HASH} ${SSH_PUB_KEY}' < user-data.yaml.tpl > user-data.ya
 
 ## 6. Créer les VMs (hôte)
 
-**Étape 6.1 : lancer les 3 VMs**
+### Étape 6.1 : lancer les 3 VMs
 
 Depuis `cluster/cloud-init/` :
 
@@ -195,7 +195,7 @@ virt-install --connect qemu:///system \
 
 > `--import` démarre directement sur le disque existant, sans installation. L'adresse MAC doit être celle réservée à l'étape 4.2, sinon la VM n'obtient pas son IP fixe.
 
-**Étape 6.2 : vérifier que les VMs sont prêtes**
+### Étape 6.2 : vérifier que les VMs sont prêtes
 
 Attendre 2 à 3 minutes, le temps que cloud-init installe les paquets.
 
@@ -210,7 +210,7 @@ ssh k8s@192.168.122.10 'cloud-init status --long'
 
 ## 7. Créer le cluster
 
-**Étape 7.1 : initialiser le control plane (master)**
+### Étape 7.1 : initialiser le control plane (master)
 
 ```bash
 sudo kubeadm init --apiserver-advertise-address=192.168.122.10 --pod-network-cidr=10.244.0.0/16
@@ -220,7 +220,7 @@ sudo kubeadm init --apiserver-advertise-address=192.168.122.10 --pod-network-cid
 >
 > **Important :** noter la commande `kubeadm join …` affichée à la fin. Elle sert à l'étape 7.4.
 
-**Étape 7.2 : configurer `kubectl` (master)**
+### Étape 7.2 : configurer `kubectl` (master)
 
 ```bash
 mkdir -p ~/.kube
@@ -230,7 +230,7 @@ sudo chown $(id -u):$(id -g) ~/.kube/config
 
 > `admin.conf` contient les identifiants administrateur du cluster. On le copie pour pouvoir utiliser `kubectl` sans `sudo`.
 
-**Étape 7.3 : installer le réseau des Pods (master)**
+### Étape 7.3 : installer le réseau des Pods (master)
 
 ```bash
 kubectl apply -f https://github.com/flannel-io/flannel/releases/download/v0.28.11/kube-flannel.yml
@@ -238,7 +238,7 @@ kubectl apply -f https://github.com/flannel-io/flannel/releases/download/v0.28.1
 
 > **Résultat attendu :** après environ 30 s, `kubectl get nodes` affiche le master en `Ready`. Sans réseau de Pods, il reste `NotReady`.
 
-**Étape 7.4 : ajouter les workers (chaque worker)**
+### Étape 7.4 : ajouter les workers (chaque worker)
 
 ```bash
 sudo kubeadm join 192.168.122.10:6443 --token <token> --discovery-token-ca-cert-hash sha256:<hash>
@@ -250,7 +250,7 @@ sudo kubeadm join 192.168.122.10:6443 --token <token> --discovery-token-ca-cert-
 
 ## 8. Déployer Fleetman
 
-**Étape 8.1 : installer le stockage (master)**
+### Étape 8.1 : installer le stockage (master)
 
 ```bash
 kubectl apply -f https://raw.githubusercontent.com/rancher/local-path-provisioner/v0.0.37/deploy/local-path-storage.yaml
@@ -259,7 +259,7 @@ kubectl patch storageclass local-path -p '{"metadata":{"annotations":{"storagecl
 
 > Kubeadm ne fournit aucune StorageClass. Sans elle, le volume de MongoDB resterait en `Pending`.
 
-**Étape 8.2 : copier les manifests sur le master (hôte)**
+### Étape 8.2 : copier les manifests sur le master (hôte)
 
 Depuis la racine du dépôt :
 
@@ -269,7 +269,7 @@ scp -r k8s k8s@192.168.122.10:
 
 > **Attention :** lancer la commande depuis un autre dossier copierait un autre dossier `k8s`.
 
-**Étape 8.3 : déployer (master)**
+### Étape 8.3 : déployer (master)
 
 ```bash
 kubectl apply -R -f k8s/
@@ -278,13 +278,13 @@ kubectl get nodes,pods -o wide
 
 > **Résultat attendu :** tous les Pods en `Running`, avec un exemplaire de webapp, d'api-gateway et de tracker sur chaque worker.
 
-L'application répond sur **http://192.168.122.11:30080** et **http://192.168.122.12:30080**.
+L'application répond sur <http://192.168.122.11:30080> et <http://192.168.122.12:30080>.
 
 > Un NodePort est ouvert sur tous les nœuds, même sur ceux qui n'hébergent pas de Pod webapp.
 
 ## 9. Utilisation au quotidien (hôte)
 
-**Démarrer les VMs**
+### Démarrer les VMs
 
 ```bash
 for n in master worker1 worker2; do virsh -c qemu:///system start k8s-$n; done
@@ -292,7 +292,7 @@ for n in master worker1 worker2; do virsh -c qemu:///system start k8s-$n; done
 
 > Les VMs ne démarrent pas automatiquement avec l'hôte. Le cluster est de nouveau `Ready` environ 1 minute après le démarrage.
 
-**Arrêter les VMs**
+### Arrêter les VMs
 
 ```bash
 for n in master worker1 worker2; do virsh -c qemu:///system shutdown k8s-$n; done
@@ -300,7 +300,7 @@ for n in master worker1 worker2; do virsh -c qemu:///system shutdown k8s-$n; don
 
 > `shutdown` fait un arrêt propre. `destroy` coupe la VM brutalement, comme une coupure de courant : on ne l'utilise que pour le test de panne.
 
-**Utiliser `kubectl`**
+### Utiliser `kubectl`
 
 ```bash
 ssh k8s@192.168.122.10 kubectl get pods -o wide
@@ -311,7 +311,7 @@ ssh k8s@192.168.122.10 kubectl get pods -o wide
 ## 10. Haute disponibilité
 
 | Composant | Replicas | Probes |
-|---|---|---|
+| --- | --- | --- |
 | webapp | 2 | readiness + liveness `httpGet /` |
 | api-gateway | 2 | startup + readiness + liveness `tcpSocket 8080` |
 | position-tracker | 2 | startup + readiness + liveness `tcpSocket 8080` |
@@ -341,7 +341,7 @@ Méthode :
 2. `virsh destroy k8s-worker1` pour couper brutalement le worker.
 
 | | Avant (1 replica, sans probes) | Après (2 replicas + probes) |
-|---|---|---|
+| --- | --- | --- |
 | Worker `NotReady` | ~40 s | ~40 s |
 | Pods recréés sur l'autre worker | ~5 min 40 s | ~5 min 40 s, sans effet visible |
 | **Indisponibilité** | **~6 min en continu** | **~55 s, par intermittence** |
@@ -352,6 +352,7 @@ Ce qu'on observe :
 - **Les ~55 s restantes :** tant que le nœud n'est pas déclaré `NotReady`, le Service envoie encore une partie des requêtes vers les Pods morts.
 - **La queue :** elle n'a qu'un replica. Pendant ~5 min, l'API répond, mais les positions ne bougent plus.
 - **Quand le worker revient :** les Pods ne se redistribuent pas seuls. Il faut lancer, sur le master :
+
   ```bash
   kubectl rollout restart deployment fleetman-webapp-deployment fleetman-api-gateway-deployment fleetman-position-tracker-deployment
   ```
@@ -366,7 +367,7 @@ Ce qu'on observe :
 ## 11. Choix techniques
 
 | Choix | Raison |
-|---|---|
+| --- | --- |
 | VMs KVM plutôt que kind ou Minikube | Vrais nœuds, chacun avec son noyau, son réseau et son kubelet |
 | Ubuntu 24.04 LTS | LTS la plus éprouvée avec kubeadm |
 | Image cloud + cloud-init | VMs reproductibles, sans installation manuelle |
@@ -380,7 +381,7 @@ Ce qu'on observe :
 ## 12. Problèmes rencontrés
 
 | Problème | Cause | Solution |
-|---|---|---|
+| --- | --- | --- |
 | `qemu-guest-agent` absent après le premier démarrage | DNS de l'hôte indisponible à ce moment-là | Installer le paquet à la main ou recréer la VM |
 | `sudo: a terminal is required` via `ssh` | sudo demande un mot de passe | `ssh -t` |
 | `REMOTE HOST IDENTIFICATION HAS CHANGED` | VM recréée, donc nouvelles clés d'hôte | `ssh-keygen -R <ip>` |
