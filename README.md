@@ -77,9 +77,3 @@ Ensuite :
 | containerd | 2.2.1 | 2.4.2 |
 | CNI / stockage | Flannel v0.28.11, local-path v0.0.37 | idem |
 
-## Notes
-
-- **Images 1.1.0 :** les tags de l'énoncé n'existent qu'en arm64.
-- **Namespace `default` obligatoire :** les images utilisent des noms DNS complets (`*.default.svc.cluster.local`).
-- **MongoDB :** stratégie `Recreate`, pour ne jamais avoir deux instances sur le même volume.
-- **Si `/api/vehicles/` ne répond plus :** lancer `kubectl rollout restart deploy/fleetman-position-tracker-deployment`. Le tracker perd parfois sa connexion à la queue quand celle-ci redémarre.
