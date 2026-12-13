@@ -17,7 +17,7 @@
 **Étape 2.1 : installer les paquets**
 
 ```bash
-sudo pacman -S qemu-full libvirt virt-install virt-manager dnsmasq openssl gettext
+sudo pacman -Syu qemu-full libvirt virt-install virt-manager dnsmasq openssl gettext
 ```
 
 > `dnsmasq` fournit le DHCP et le DNS du réseau des VMs. `openssl` sert à générer le hash du mot de passe, et `gettext` fournit `envsubst`.
@@ -115,7 +115,17 @@ cloud-init configure chaque VM automatiquement à son premier démarrage. Les fi
 | `.env` | Secrets : hash du mot de passe, clé SSH publique | **non** |
 | `user-data.yaml` | Modèle rendu, avec les secrets | **non** |
 
-**Étape 5.1 : créer le fichier `.env`**
+**Étape 5.1 : créer une clé SSH (si besoin)**
+
+```bash
+ssh-keygen -t ed25519
+```
+
+> Seulement si `~/.ssh/id_ed25519.pub` n'existe pas encore. Les VMs n'acceptent que cette clé pour la connexion SSH.
+
+**Étape 5.2 : créer le fichier `.env`**
+
+Depuis la racine du dépôt :
 
 ```bash
 cd cluster/cloud-init
@@ -131,7 +141,7 @@ SSH_PUB_KEY='<contenu de ~/.ssh/id_ed25519.pub>'
 
 > **Attention :** les guillemets simples sont obligatoires. Le hash contient des `$`, que le shell interpréterait sinon comme des variables.
 
-**Étape 5.2 : générer le `user-data.yaml`**
+**Étape 5.3 : générer le `user-data.yaml`**
 
 ```bash
 set -a; source .env; set +a

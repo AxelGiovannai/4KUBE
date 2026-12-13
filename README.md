@@ -27,6 +27,7 @@ navigateur → webapp → api-gateway
 | position-simulator | `supinfo4kube/position-simulator:1.1.0` | 1 | aucun |
 | mongodb | `mongo:3.6.23` | 1 | ClusterIP 27017 + volume 5 Gio |
 
+- Les applis Spring (simulator, tracker, api-gateway) tournent avec le profil `production-microservice` (`SPRING_PROFILES_ACTIVE`).
 - Seule la webapp est exposée. Son nginx relaie `/api/` vers l'api-gateway.
 - Les composants à 2 replicas sont répartis sur les deux workers.
 - Tous les composants qui écoutent sur un port ont des probes.
